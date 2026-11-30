@@ -79,16 +79,28 @@ def sources():
     app = replace(app, "\tconst b = document.querySelector('[data-app]');\n\tif (b) b.focus();", "\tT551M.appClosed(appReturnFocus);\n\tappReturnFocus = null;")
     app = replace(app, '\tdoc.__e5InputObserver = true;', '\tdoc.__e5InputObserver = true;\n\tT551MPower.attach(frame.contentWindow);\n\tT551M.attachKeys(frame.contentWindow);\n\tT551MCalls.attach(frame);')
     app = replace(app, '\tif (!blank && idle > 0 && !(appOpen && appKeepAwake))', '\tif (!blank && idle > 0 && !T551MPower.isOpen() && !T551MCalls.active() && !(appOpen && appKeepAwake))')
-    app = replace(app, 'function setBlank(on) {', 'let powerQueue = Promise.resolve(), powerChangedAt = -Infinity;\nfunction setBlank(on) {')
+    app = replace(app, 'function setBlank(on) {', 'let powerQueue = Promise.resolve(), powerChangedAt = -Infinity, powerGeneration = 0, powerAppliedDark = null;\nfunction setBlank(on) {')
     app = replace(app, "\tblank = on;\n\tdocument.body.classList.toggle('blank', on);\n\tpost('backlight', { level: on ? 0 : brightness });", """
 	blank = on;
 	powerChangedAt = performance.now();
+	const generation = ++powerGeneration;
 	T551M.power(on);
 	applyTouch();
 	document.body.classList.toggle('blank', on);
 	const level = on ? 0 : brightness;
-	powerQueue = powerQueue.catch(() => {}).then(() => post('backlight', { level })).then(r => {
+	powerQueue = powerQueue.catch(() => {}).then(async () => {
+		if (generation !== powerGeneration) return;
+		if (on && powerAppliedDark !== true) {
+			// Keep the retained scanout black, not the unlocked desktop. Let
+			// WebKit submit the blank overlay before the compositor stops output.
+			await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+			if (generation !== powerGeneration) return;
+		}
+		// Wake cannot wait for a frame: disabled output may not send callbacks.
+		const r = await post('backlight', { level });
 		if (!r?.ok) throw new Error('screen power transition failed');
+		powerAppliedDark = on;
+		if (last?.screen) last.screen.awake = !on;
 	}).catch(e => { console.log(e); toast(lang == 'zh' ? '屏幕状态同步失败，请按电源键重试' : 'Press power to retry'); });""")
     app = replace(app, 'function touchOff() { return locked || last?.screen?.touch === false; }',
                   'function touchOff() { return blank || (locked && !T551MCalls.active()) || last?.screen?.touch === false; }')
@@ -98,6 +110,7 @@ def sources():
 			// stale status reply during a local power transition.
 			if (typeof st.screen.awake == 'boolean' && st.screen.awake === blank && performance.now() - powerChangedAt > 1000) {
 				blank = !st.screen.awake;
+				powerAppliedDark = blank;
 				T551M.power(blank);
 				document.body.classList.toggle('blank', blank);
 				tickClock();
@@ -219,6 +232,9 @@ function status() {''')
 
 def stage(root, profile=None):
     root = Path(root)
+    if profile is None:
+        marker = root / 'etc/e5/device-profile'
+        profile = marker.read_text().strip() if marker.is_file() else None
     # Image-owned E5 app code lives under /usr so OTA does not treat it as
     # user configuration. The board marker keeps other screen models intact.
     runpy.run_path(str(HERE.parents[1] / 'e5/torch-screen.py'))['stage'](root, profile=profile)
@@ -235,12 +251,20 @@ def stage(root, profile=None):
                          ('sim-service', 'etc/init.d/t551m-sim-status'),
                          ('details-radio.py', 'usr/libexec/t551m-screen-details'),
                          ('power-service', 'etc/init.d/t551m-screen-power'),
+                         ('output-power.uc', 'usr/libexec/e5-infoscreen/output-power'),
                          ('wallpaper-rpc.py', 'usr/libexec/rpcd/t551m-screen')]:
         dest = root / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes((HERE / source).read_bytes().replace(b'\r\n', b'\n'))
         dest.chmod(0o755)
+    # Apply the existing board-owned browser scale during shared/screen-only
+    # staging too; installing a generic session must not discard that setting.
+    if profile in ('yuanhang41s', 'changxing60'):
+        runpy.run_path(str(HERE.parents[1] / profile / 'stage.py'))['stage_screen'](root)
     (root / 'usr/share/e5-infoscreen/LICENSE.t551m').write_bytes((HERE / 'LICENSE').read_bytes())
+    protocol = (HERE / 'native/protocols/wlr-output-management-unstable-v1.xml').read_text(encoding='utf-8')
+    (root / 'usr/share/e5-infoscreen/LICENSE.output-management').write_text(
+        protocol.split('<copyright>', 1)[1].split('</copyright>', 1)[0].strip() + '\n', encoding='utf-8')
     voice = root / 'usr/libexec/e5-voice-audio'
     voice.write_bytes((HERE.parents[2] / 'openwrt/overlay/usr/libexec/e5-voice-audio').read_bytes().replace(b'\r\n', b'\n'))
     voice.chmod(0o755)

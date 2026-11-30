@@ -14,6 +14,8 @@ def apply(kernel):
     kernel=Path(kernel)
     runpy.run_path(str(HERE.parent/'m8/prepare-kernel.py'))['apply'](
         kernel, recipient='y60', charger_adapter=runpy.run_path(str(HERE/'charger.py'))['apply'])
+    runpy.run_path(str(HERE.parent/'common/display-clock.py'))['apply'](
+        kernel, mux_width=4, div_width=4)
     runpy.run_path(str(HERE/'touch.py'))['apply'](kernel)
     runpy.run_path(str(HERE/'audio.py'))['apply'](kernel)
     # Shared Linux-DRM binding/lifetime fixes, without TI65132B, SPI touch,

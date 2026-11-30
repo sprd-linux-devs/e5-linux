@@ -278,6 +278,9 @@ def main():
         text = text.replace('\t{ .compatible = "sprd,sharkl3-backlight" },', '\t{ .compatible = "sprd,qogirn6l-backlight" },\n\t{ .compatible = "sprd,sharkl3-backlight" },', 1)
     path.write_text(text)
     runpy.run_path(str(Path(__file__).resolve().parents[1] / 'common/power-probe.py'))['apply'](k)
+    common = Path(__file__).resolve().parents[1] / 'common'
+    runpy.run_path(str(common / 'display-output-power.py'))['apply'](k, platform='qogirn6lite')
+    runpy.run_path(str(common / 'touch-display.py'))['tlsc6x'](k)
 
 
 if __name__ == '__main__':

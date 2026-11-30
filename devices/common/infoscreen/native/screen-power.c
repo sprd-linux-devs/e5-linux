@@ -1,5 +1,6 @@
 #define _GNU_SOURCE
-/* Input-core inhibition only. Never reset/unbind a touch controller. */
+/* Backlight/input policy; DRM output power stays with its compositor. Never
+ * reset/unbind a touch controller, take DRM master or suspend the system. */
 #include <errno.h>
 #include <fcntl.h>
 #include <glob.h>
@@ -175,6 +176,28 @@ static int inhibit(bool off) {
     }
     return 0;
 }
+static int output_power(bool on) {
+    char helper[PATH_MAX];
+    path(helper, "/usr/libexec/e5-infoscreen/output-power");
+    /* A preserved old screen install may not have the new helper yet. The
+     * shared staging path carries both files in ordinary and diff updates. */
+    if (access(helper, X_OK) != 0) return 0;
+    pid_t child = fork();
+    if (child < 0) return -1;
+    if (!child) {
+        execl(helper, helper, on ? "on" : "off", NULL);
+        _exit(127);
+    }
+    int status;
+    while (waitpid(child, &status, 0) < 0) {
+        if (errno != EINTR) return -1;
+    }
+    /* No running screen session/no internal output: retain backlight-only
+     * behavior. A rejected/timed-out request is an actual error, not success. */
+    if (WIFEXITED(status) && (WEXITSTATUS(status) == 0 || WEXITSTATUS(status) == 3)) return 0;
+    errno = EIO;
+    return -1;
+}
 static int reconcile(int level, int touch) {
     char lockpath[PATH_MAX];
     path(lockpath, "/run/t551m-screen-power.lock");
@@ -185,6 +208,8 @@ static int reconcile(int level, int touch) {
     if (flock(lock, LOCK_EX) < 0)
         goto out;
     if (level >= 0) {
+        /* Resume scanout before lighting the panel or accepting touches. */
+        if (level > 0 && output_power(true) < 0) goto out;
         if (inhibit(!(level > 0 && touch)) < 0)
             goto out;
         for (unsigned i = 0; i < nl; i++) {
@@ -204,6 +229,10 @@ static int reconcile(int level, int touch) {
             goto out;
         on |= value > 0;
     }
+    /* External backlight changes and daemon/session restarts use the same
+     * policy. Off happens after the backlight is dark. The helper avoids
+     * unchanged commits and never runs on an idle polling timer. */
+    if ((level <= 0 || !on) && output_power(on) < 0) goto out;
     rc = inhibit(!(on && touch));
 out:
     {
@@ -224,8 +253,8 @@ static int kernel_events(void) {
 }
 static void config_watches(int fd) {
     char name[PATH_MAX];
-    const char *dirs[] = {"/etc/config", "/tmp/.uci", "/tmp"};
-    for (unsigned i = 0; i < 3; i++) {
+    const char *dirs[] = {"/etc/config", "/tmp/.uci", "/tmp", "/tmp/run/e5-infoscreen"};
+    for (unsigned i = 0; i < 4; i++) {
         path(name, dirs[i]);
         inotify_add_watch(fd, name,
                           IN_CLOSE_WRITE | IN_MOVED_TO | IN_DELETE | IN_CREATE | IN_DELETE_SELF |
@@ -257,6 +286,13 @@ static int watch(int touch) {
             fds[count++] = (struct pollfd){fd, POLLPRI | POLLERR, 0};
         }
     }
+    /* Subscribe before the startup snapshot so a compositor publishing its
+     * socket during daemon startup cannot leave a dark panel scanning. */
+    touch = allowed();
+    if (touch < 0 || reconcile(-1, touch) < 0) {
+        perror("screen-power initial event sync");
+        return 1;
+    }
     while (!stopped) {
         int rc = poll(fds, count, -1);
         if (rc < 0) {
@@ -278,6 +314,8 @@ static int watch(int touch) {
                     pos += (ssize_t)sizeof(*ev) + ev->len;
                     if (!ev->len || !strcmp(ev->name, "e5-infoscreen") || !strcmp(ev->name, ".uci"))
                         reload = true;
+                    if (ev->len && !strcmp(ev->name, "display"))
+                        changed = true;
                     if (*root)
                         changed = true;
                 }

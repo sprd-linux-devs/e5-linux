@@ -507,7 +507,6 @@ python3 /in/feature-source/tools/stage-flow-offload.py --root $R
 python3 /in/feature-source/tools/stage-ra-renew.py --root $R
 python3 /in/feature-source/tools/stage-ntp.py --root $R
 python3 /in/feature-source/installer/stage-ota.py --root $R
-python3 /in/feature-source/tools/release-ui-policy.py --root $R
 python3 /in/euicc-source/openwrt/stage-lpac.py --root $R --artifacts /in/lpac
 cd $R && tar -czf /out/$NAME .
 ls -la /out/$NAME

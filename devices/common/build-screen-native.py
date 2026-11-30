@@ -12,6 +12,7 @@ SOURCE = TOP/'devices/common/infoscreen/native'
 OUT = TOP/'out/native-screen'
 TARGETS = {
     't551m-screen-power': ['screen-power.c'],
+    'e5-screen-output': ['screen-output.c', 'screen-frame.c'],
     't551m-sim-status': ['sim-status.c', 'native-common.c'],
     'e5-voice-native': ['voice.c', 'voice-hardware.c', 'screen-http.c', 'native-common.c'],
 }
@@ -42,7 +43,10 @@ def build(names=None, config_path=None):
     results={}
     for name in names:
         sources=TARGETS[name]
-        deps=[SOURCE/s for s in sources]+([] if name=='t551m-screen-power' else [SOURCE/'native.h'])
+        simple = name in ('t551m-screen-power', 'e5-screen-output')
+        deps=[SOURCE/s for s in sources]+([] if simple else [SOURCE/'native.h'])
+        if name == 'e5-screen-output':
+            deps += [SOURCE/'protocols/wlr-output-management-unstable-v1.xml', SOURCE/'screen-frame.h']
         inputs={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in deps}
         inputs['builder']=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
         inputs['toolchain']=config
@@ -60,8 +64,23 @@ def build(names=None, config_path=None):
         else:args += ['-I'+sysroot+'/usr/include/glib-2.0','-I'+sysroot+'/usr/lib/glib-2.0/include',
                       '-I'+sysroot+'/usr/include','-L'+sysroot+'/usr/lib','-Wl,-rpath-link,'+sysroot+'/usr/lib']
         args += ['/source/'+s for s in sources]+['-o','/out/'+name+'.tmp']
-        if name!='t551m-screen-power':args+=['-lgio-2.0','-lgobject-2.0','-lglib-2.0','-ljson-c','-ldl','-lm']
-        cmd=['docker','run','--rm','-e','STAGING_DIR=/build/openwrt/staging_dir/target-aarch64_generic_musl','-v',config['volume']+':/build:ro','-v',linux(SOURCE)+':/source:ro','-v',linux(OUT)+':/out',config['image'],*args]
+        if name == 'e5-screen-output':
+            args += ['-I/out/protocols', '-I'+sysroot+'/usr/include/libdrm',
+                     '/out/protocols/wlr-output-management.c', '-lwayland-client', '-ldrm']
+        elif not simple:args+=['-lgio-2.0','-lgobject-2.0','-lglib-2.0','-ljson-c','-ldl','-lm']
+        container=['docker','run','--rm','-e','STAGING_DIR=/build/openwrt/staging_dir/target-aarch64_generic_musl','-v',config['volume']+':/build:ro','-v',linux(SOURCE)+':/source:ro','-v',linux(OUT)+':/out',config['image']]
+        if name == 'e5-screen-output':
+            scanner='/build/openwrt/staging_dir/hostpkg/bin/wayland-scanner'
+            script='''set -eu
+test -x "$1" || { echo 'Run openwrt/build-screen-wayland.sh through tools/build-release.py run first' >&2; exit 1; }
+mkdir -p /out/protocols
+"$1" client-header /source/protocols/wlr-output-management-unstable-v1.xml /out/protocols/wlr-output-management-client.h
+"$1" private-code /source/protocols/wlr-output-management-unstable-v1.xml /out/protocols/wlr-output-management.c
+shift
+exec "$@"
+'''
+            cmd=container+['sh','-ec',script,'screen-output-build',scanner,*args]
+        else:cmd=container+args
         if os.name=='nt':cmd=['wsl','-d','Ubuntu-22.04','--exec',*cmd]
         subprocess.run(cmd,check=True)
         data=(OUT/(name+'.tmp')).read_bytes()

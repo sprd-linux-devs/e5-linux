@@ -11,6 +11,44 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 
 
+def output_power_capability(source, reset_type='sprd_display_reset',
+                            parse_end='\nint dpu_r6p0_glb_enable('):
+    if 'DEVICE_ATTR_RO(output_power_ready)' in source:
+        return source
+    anchor = 'static struct ' + reset_type + ' *ctx_reset, *vau_reset;'
+    addition = '''
+
+/* Userspace can discover a complete reset/clock binding without version pins. */
+static ssize_t output_power_ready_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\\n", !IS_ERR_OR_NULL(ctx_reset) &&
+		!IS_ERR_OR_NULL(vau_reset) && !IS_ERR_OR_NULL(clk_dpuvsp_eb) &&
+		!IS_ERR_OR_NULL(clk_dpuvsp_disp_eb) && !IS_ERR_OR_NULL(clk_master_div6_eb));
+}
+static DEVICE_ATTR_RO(output_power_ready);
+
+static struct attribute *dpu_output_power_attrs[] = {
+	&dev_attr_output_power_ready.attr,
+	NULL,
+};
+static const struct attribute_group dpu_output_power_group = {
+	.attrs = dpu_output_power_attrs,
+};
+'''
+    if source.count(anchor) != 1:
+        raise ValueError('Unexpected DPU binding declarations')
+    source = source.replace(anchor, anchor + addition, 1)
+    start = source.index('static int dpu_glb_parse_dt(')
+    end = source.index(parse_end, start)
+    body = source[start:end]
+    if body.count('\treturn 0;') != 1:
+        raise ValueError('Unexpected DPU binding completion')
+    body = body.replace('\treturn 0;',
+                        '\treturn devm_device_add_group(&pdev->dev, &dpu_output_power_group);', 1)
+    return source[:start] + body + source[end:]
+
+
 def slave_platform_owner(source):
     start=source.index('static int dsi_s_glb_parse_dt(')
     end=source.index('static int dsi_core_clk_switch(',start)
@@ -35,6 +73,7 @@ def apply(kernel):
         path=base/'qogirn6pro'/name;s=path.read_text()
         if '#include "display-reset.h"' in s:
             if name=='global_dsi.c':path.write_text(slave_platform_owner(s))
+            else:path.write_text(output_power_capability(s))
             continue
         s=s.replace('#include <linux/reset.h>','#include <linux/reset.h>\n#include "display-reset.h"',1)
         s=s.replace('static struct reset_control *','static struct sprd_display_reset *')
@@ -56,7 +95,15 @@ def apply(kernel):
         s=s.replace('reset_control_deassert(', 'sprd_display_reset_deassert(')
         if name=='global_dsi.c':
             s=slave_platform_owner(s)
+        else:
+            s=output_power_capability(s)
         path.write_text(s)
+    parse_results(kernel)
+    panel_handoff(kernel)
+
+
+def parse_results(kernel):
+    base=Path(kernel)/'drivers/unisoc_platform/sprd_disp'
     path=base/'sprd_dpu.c';s=path.read_text()
     for component in ('clk','glb'):
         old=f'\tif (dpu->{component}->parse_dt)\n\t\tdpu->{component}->parse_dt(ctx, np);'
@@ -72,7 +119,10 @@ def apply(kernel):
         if s.count(old)!=1:raise ValueError('Unexpected DSI parse result handling')
         s=s.replace(old,new,1)
     path.write_text(s)
-    path=base/'sprd_dsi_panel.c';s=path.read_text()
+
+
+def panel_handoff(kernel):
+    path=Path(kernel)/'drivers/unisoc_platform/sprd_disp/sprd_dsi_panel.c';s=path.read_text()
     marker='/* Linux DRM tracks the same live LK handoff as panel->enabled. */'
     if marker not in s:
         old='\tpanel->enabled = true;\n\tlcd_panel = panel;'

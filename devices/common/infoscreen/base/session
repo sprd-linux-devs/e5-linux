@@ -14,6 +14,23 @@ TZ=$(cat /etc/TZ 2>/dev/null)
 export TZ=${TZ:-UTC0}
 export HOME=/tmp/run/e5-infoscreen
 
+if [ "${1:-}" = --client ]; then
+	# The previous compositor can zero the backlight after service start.
+	# Reconcile the saved level after Cage owns DRM, before publishing a socket
+	# that could make this pre-exec child wait for a compositor round trip.
+	if [ -x /usr/libexec/e5-infoscreen/output-power ]; then
+		/usr/libexec/e5-infoscreen/output-power session || exit 1
+	fi
+	# Cage supplies its actual socket name to its child. Keep screen control on
+	# that session, including after a compositor crash/restart.
+	printf '%s\n' "$WAYLAND_DISPLAY" > "$XDG_RUNTIME_DIR/display"
+	# The existing screen-power listener reconciles this close-write event.
+	# Exec the browser immediately so Cage can always stop its primary child.
+	exec /usr/bin/cog -P wl --bg-color=black \
+		--enable-write-console-messages-to-stdout=true \
+		--webprocess-failure=restart http://127.0.0.1:8088/
+fi
+
 # seatd and the api instance start next to this one: wait for both in
 # 100 ms steps while starting; both waits retain their ten-second bounds.
 i=0
@@ -35,6 +52,7 @@ stop_clients() {
 	fi
 }
 on_term() {
+	rm -f "$XDG_RUNTIME_DIR/display"
 	[ -n "$CAGE" ] && kill -TERM "$CAGE" 2>/dev/null
 	stop_clients
 	exit 0
@@ -42,6 +60,7 @@ on_term() {
 trap on_term TERM INT
 # leftovers of an earlier session (killed without this script's cleanup)
 stop_clients
+rm -f "$XDG_RUNTIME_DIR/display" "$XDG_RUNTIME_DIR"/panel-*
 # WebKit's HTTP cache, which outlives the session in /tmp/run: uhttpd sends no
 # Cache-Control, so WebKit would keep an updated page's old index.html and
 # app.js on its own heuristic, until the next boot
@@ -49,12 +68,10 @@ rm -rf "$HOME/.cache/wpe/WebKitCache"
 
 # -d: no client-side decorations.  cog: the page, black behind it, the page's
 # console into the log (logread -e e5-infoscreen), a new web process if one dies
-/usr/bin/cage -d -- /usr/bin/cog -P wl --bg-color=black \
-	--enable-write-console-messages-to-stdout=true \
-	--webprocess-failure=restart \
-	http://127.0.0.1:8088/ &
+/usr/bin/cage -d -- /usr/libexec/e5-infoscreen/session --client &
 CAGE=$!
 wait "$CAGE"
 rc=$?
+rm -f "$XDG_RUNTIME_DIR/display"
 stop_clients
 exit $rc

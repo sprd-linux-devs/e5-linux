@@ -41,6 +41,10 @@ def main():
     if previous.exists() and 'CONFIG_LOCALVERSION="-k1-' not in previous.read_text(encoding='utf-8'):
         parser.error('Object directory belongs to another profile; use a K1 directory')
     runpy.run_path(str(HERE / 'prepare-kernel.py'))['apply'](kernel)
+    subprocess.run(['python3', str(HERE / 'test_display_clock.py'),
+                    '--kernel', str(kernel)], check=True)
+    subprocess.run(['python3', str(HERE.parent/'common/test_display_family.py'),
+                    '--kernel', str(kernel), '--profile', 'k1'], check=True)
     subprocess.run(['python3',str(HERE.parent/'test_wifi_scan.py'),str(kernel)],check=True)
     subprocess.run(['python3',str(HERE.parent/'common/test_power_probe.py'),
                     '--kernel',str(kernel)],check=True)
@@ -57,6 +61,8 @@ def main():
     subprocess.run(command + ['olddefconfig'], env=env, check=True)
     subprocess.run(command + ['-j' + str(args.jobs), 'Image', 'modules'], env=env, check=True)
     runpy.run_path(str(HERE.parent / 'm8/package-kernel.py'))['package'](build, out, profile='k1')
+    subprocess.run(['python3',str(HERE.parent/'common/test_display_bundle.py'),
+                    '--bundle',str(out),'--objects',str(build),'--profile','k1'],check=True)
     (out / 'device-profile.json').write_text(json.dumps({
         'profile': 'k1', 'android_models': ['angelcare K1']}) + '\n', encoding='utf-8')
 

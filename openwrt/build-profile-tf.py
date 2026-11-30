@@ -317,6 +317,8 @@ def main():
 
 
 def audit(root, profile, release):
+    menus = [json.loads(p.read_text()) for p in (root/'usr/share/luci/menu.d').glob('*.json')]
+    assert any('admin/vpn' in menu for menu in menus), 'Missing LuCI parent for later VPN plugin installs'
     runpy.run_path(str(TOP/'openwrt/stage-lpac.py'))['audit'](root)
     for name in ('usr/sbin/unisoc-ra-renew','etc/init.d/unisoc-ra-renew'):
         assert (root/name).read_bytes() == (TOP/'openwrt/overlay'/name).read_bytes().replace(b'\r\n',b'\n'), name

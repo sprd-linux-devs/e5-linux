@@ -31,6 +31,8 @@ class ScreenNativeCI(unittest.TestCase):
         workflow=(TOP/'.github/workflows/release.yml').read_text(encoding='utf-8')
         self.assertLess(workflow.index('python3 devices/common/build-screen-native.py'),
                         workflow.index('docker volume rm e5-openwrt-src'))
+        self.assertLess(workflow.index('sh openwrt/build-screen-wayland.sh'),
+                        workflow.index('python3 devices/common/build-screen-native.py'))
         self.assertEqual(workflow.count('            out/native-screen/'),2)
         self.assertLess(workflow.index('python3 devices/t551m/test_screen_runtime.py -v'),
                         workflow.index('docker volume rm e5-openwrt-src'))

@@ -18,6 +18,8 @@ def apply(kernel):
     runpy.run_path(str(HERE.parent/'m8/prepare-kernel.py'))['apply'](
         kernel,recipient='changxing60',
         charger_adapter=runpy.run_path(str(HERE/'charger.py'))['apply'])
+    runpy.run_path(str(HERE.parent/'common/display-clock.py'))['apply'](
+        kernel, mux_width=3, div_width=4)
     for path in ('common/ufs.py','common/display-pipeline.py','common/display-dsi-fifo.py','common/dwc3-sink-start.py',
                  'common/display-bindings.py','common/display-resume-planes.py','changxing60/display-ready.py',
                  'yuanhang41s/display.py','yuanhang41s/spi.py','yuanhang41s/display-imports.py',

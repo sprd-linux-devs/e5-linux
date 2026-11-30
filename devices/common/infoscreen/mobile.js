@@ -460,10 +460,9 @@ window.T551M = (() => {
         setText('lock-network', data.wan?.up ? words('蜂窝网络已连接', 'Mobile network connected') : words('等待网络连接', 'Connecting'));
         el('lock-network').parentNode.classList.toggle('offline', !data.wan?.up);
         if (screenLocked) usage();
-        if (first) {
-            // Page restart must restore a physically responsive panel too.
-            powerQueue = powerQueue.catch(() => {}).then(() => post('backlight', {level: config.brightness || 120}));
-        }
+        // The native session restores saved brightness before starting Cog.
+        // A second startup RPC here can overtake a power key pressed while
+        // the first status reply is still arriving.
     }
     function resetGesture() {
         cancelAnimationFrame(gestureFrame);

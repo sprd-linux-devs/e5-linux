@@ -92,6 +92,9 @@ def apply(kernel, *, charger_adapter=None, recipient='m8'):
     path.write_text(text)
     # The shared 6.18 reset provider protects RMW with a lock, unlike the donor.
     runpy.run_path(str(HERE / 'clock-isolation.py'))['apply'](kernel)
+    if recipient == 'm8':
+        runpy.run_path(str(HERE.parent / 'common/display-clock.py'))['apply'](
+            kernel, mux_width=3, div_width=4)
     replace('drivers/clk/sprd/ums9620-clk.c',
             '\t\treset->rcdev.of_node = pdev->dev.of_node;',
             '\t\tspin_lock_init(&reset->lock);\n\t\treset->rcdev.of_node = pdev->dev.of_node;')
@@ -228,6 +231,8 @@ def apply(kernel, *, charger_adapter=None, recipient='m8'):
                                    '\t/* Preserve the M8 factory touch firmware. */')
     path.write_text(text)
     runpy.run_path(str(HERE.parent / 'common/power-probe.py'))['apply'](kernel)
+    runpy.run_path(str(HERE.parent / 'common/display-output-power.py'))['apply'](kernel, platform='qogirn6pro')
+    runpy.run_path(str(HERE.parent / 'common/touch-display.py'))['tlsc6x'](kernel)
 
 
 if __name__ == '__main__':

@@ -16,15 +16,30 @@ class Staging(unittest.TestCase):
     def test_all_profiles_receive_matching_runtime_and_keep_user_config(self):
         def run(path,*args,**kwargs):
             if Path(path)==TOP/'devices/common/infoscreen/stage.py':
-                return {'stage':lambda root:None}  # screen is outside this runtime change
+                return {'stage':lambda root, **kwargs:None}  # screen is outside this runtime change
             return REAL_RUN(path,*args,**kwargs)
         with patch.dict(UI['stage'].__globals__,PACKAGES={}):
             with patch('runpy.run_path',side_effect=run):
-                for profile in ('e5','t551m','m8','t512n','yuanhang41s','k1','lym10k'):
+                for profile in ('e5','t551m','m8','t512n','yuanhang41s','k1','lym10k','changxing60','y60'):
                     with self.subTest(profile=profile),tempfile.TemporaryDirectory() as td:
                         root=Path(td);config=root/'etc/config/unisoc_modem';config.parent.mkdir(parents=True)
                         config.write_text("config core 'main'\n option services_cpus 'all'\n option fixture_user_setting 'keep'\n")
+                        menu=root/'usr/share/luci/menu.d/luci-base.json'
+                        menu.parent.mkdir(parents=True)
+                        menu.write_text('{"admin/network":{"title":"Network"},"admin/vpn":{"title":"VPN","order":70,"action":{"type":"firstchild","recurse":true}}}')
+                        snapshot=menu.read_bytes()
+                        retired=root/'opt/e5/release-ui-policy'
+                        retired.parent.mkdir(parents=True)
+                        retired.write_text('obsolete menu pruning implementation')
                         UI['stage'](root,profile=profile)
+                        self.assertEqual(menu.read_bytes(),snapshot)
+                        self.assertFalse(retired.exists())
+                        self.assertNotIn('release-ui-policy',(root/'etc/uci-defaults/98-t551m-ui').read_text())
+                        # A later-installed application supplies only children.
+                        child=menu.with_name('luci-app-cloudflared.json')
+                        child.write_text('{"admin/vpn/cloudflared":{"title":"Cloudflare Zero Trust Tunnel"}}')
+                        self.assertEqual(menu.read_bytes(),snapshot)
+                        self.assertIn('admin/vpn/cloudflared',json.loads(child.read_text()))
                         self.assertIn("option fixture_user_setting 'keep'",config.read_text())
                         self.assertIn("option services_cpus 'all'",config.read_text())
                         binary=(root/'opt/e5/t551m-atd').read_bytes()

@@ -5,6 +5,7 @@ Preserves on-controller firmware; only bridges the factory DT property names.
 Actual touch events remain subject to first-boot hardware validation.
 """
 from pathlib import Path
+import runpy
 
 
 def apply(kernel):
@@ -40,6 +41,7 @@ def apply(kernel):
             raise ValueError('Unsupported mainline FocalTech source: ' + old)
         text = text.replace(old, new, 1)
     path.write_text(text)
+    runpy.run_path(str(Path(__file__).resolve().parents[1] / 'common/touch-display.py'))['focaltech'](kernel)
 
 
 if __name__ == '__main__':

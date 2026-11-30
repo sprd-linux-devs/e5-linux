@@ -83,7 +83,13 @@ python3 tools/build-release.py run --label modem -- bash openwrt/build-modemmana
 python3 tools/build-release.py run --label wifi -- bash openwrt/build-hostapd.sh
 python3 tools/build-release.py run --label iwinfo-ap-scan -- sh openwrt/build-iwinfo-ap-scan.sh
 python3 tools/build-release.py run --label block-mount -- bash openwrt/build-block-mount.sh
+python3 tools/build-release.py run --workspace /home/kano/openwrt-build --label screen-wayland -- sh openwrt/build-screen-wayland.sh
+python3 tools/build-release.py run --workspace /home/kano/openwrt-build --label screen-native -- python3 devices/common/build-screen-native.py
 ```
+
+信息屏原生工具新增 Wayland 输出控制时，先在同一 OpenWrt 缓存准备其开发头文件、
+库及 host scanner；`build-screen-wayland.sh` 不替换固件中的 Cage/Wayland 软件包。
+开发依赖不齐全时原生构建明确失败，不借用另一架构或另一工作区的库。
 
 内核同样用 `run --label <model>-kernel -- <该机型原有命令>`。对应入口为：
 
@@ -135,6 +141,13 @@ sudo python3 tools/build-release.py run --workspace /home/kano/openwrt-build \
 可先通过同一锁入口执行下面的显式核对。它逐路径核对遮蔽关系、版本、所有权、
 私有 Git 索引和未挂载状态，记录旧/新指纹；只更新登记，不改源码/对象，不编译。
 任何未遮蔽的新路径仍会停止。核对通过后再执行正常模型构建，不使用旧编译件冒充新修复。
+
+若底层确实新增了此前未遮蔽的补丁路径，先审查报错给出的完整路径。可以在同一个
+`--review-shadowed-lower` 调用中，对每个新路径显式重复
+`--isolate-new-lower-path <完整相对路径>`。清单必须恰好等于全部未遮蔽路径；工具在
+原有私有overlay中仅将这些路径恢复为固定Git基线（新增donor文件成为whiteout），
+保留已有机型补丁与对象，随后逐路径审计并更新登记。没有此明确参数仍按原规则拒绝。
+这一步不编译、不改底层源码、不复制内核、不接受另一机型的补丁；不是改摘要绕过校验。
 
 ```sh
 sudo python3 tools/build-release.py run --workspace /home/kano/openwrt-build \

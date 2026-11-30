@@ -45,6 +45,17 @@ def main(*, profile='yuanhang41s', here=HERE):
     if kernel==build or out==kernel or out==build or Path('/') in (build,out):
         parser.error('Source, object and delivery directories must be separate')
     runpy.run_path(str(here/'prepare-kernel.py'))['apply'](kernel)
+    subprocess.run(['python3',str(TOP/'devices/common/test_display_clock_context.py'),
+                    '--kernel',str(kernel)],check=True)
+    if profile in ('changxing60', 'y60'):
+        subprocess.run(['python3',str(TOP/'devices/common/test_display_clock.py'),
+                        '--kernel',str(kernel),'--profile',profile],check=True)
+    if profile == 'yuanhang41s':
+        subprocess.run(['python3',str(HERE/'test_touch_resume.py')],check=True)
+    subprocess.run(['python3',str(TOP/'devices/common/test_display_handoff.py'),
+                    '--kernel',str(kernel)],check=True)
+    subprocess.run(['python3',str(TOP/'devices/common/test_display_bindings.py'),
+                    '--kernel',str(kernel)],check=True)
     subprocess.run(['python3',str(TOP/'devices/test_wifi_scan.py'),str(kernel)],check=True)
     subprocess.run(['python3',str(TOP/'devices/common/test_power_probe.py'),
                     '--kernel',str(kernel)],check=True)

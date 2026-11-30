@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 OBSOLETE = (
+    'opt/e5/release-ui-policy',
     'usr/share/e5-infoscreen/www/plugins/calculator/index.html',
     'usr/share/e5-infoscreen/www/plugins/calculator/manifest.json',
     'usr/share/luci/menu.d/luci-app-e5-sms.json',

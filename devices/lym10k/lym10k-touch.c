@@ -12,6 +12,7 @@
 #include <linux/module.h>
 #include <linux/pm.h>
 #include <linux/property.h>
+#include <linux/input/sprd-touch-display.h>
 
 #include "touch-packet.h"
 
@@ -21,7 +22,16 @@ struct lym_touch {
 	struct gpio_desc *irq_gpio;
 	struct input_dev *input;
 	struct touchscreen_properties props;
+	struct sprd_touch_display display;
 };
+
+static int lym_touch_suspend_hw(struct device *dev);
+static int lym_touch_resume_hw(struct device *dev);
+
+static int lym_touch_set_active(void *data, bool active)
+{
+	return active ? lym_touch_resume_hw(data) : lym_touch_suspend_hw(data);
+}
 
 static void lym_reset(struct lym_touch *ts)
 {
@@ -122,12 +132,18 @@ static int lym_touch_probe(struct i2c_client *client)
 	error = input_register_device(ts->input);
 	if (error)
 		return error;
-	return devm_request_threaded_irq(dev, client->irq, NULL, lym_touch_irq,
+	error = devm_request_threaded_irq(dev, client->irq, NULL, lym_touch_irq,
 					IRQF_ONESHOT | IRQF_TRIGGER_FALLING,
 					dev_name(dev), ts);
+	if (error)
+		return error;
+	error = sprd_touch_display_register(&ts->display, dev, lym_touch_set_active);
+	if (error)
+		return error;
+	return devm_add_action_or_reset(dev, sprd_touch_display_unregister, &ts->display);
 }
 
-static int lym_touch_suspend(struct device *dev)
+static int lym_touch_suspend_hw(struct device *dev)
 {
 	struct lym_touch *ts = dev_get_drvdata(dev);
 	int error;
@@ -144,13 +160,27 @@ static int lym_touch_suspend(struct device *dev)
 	return 0;
 }
 
-static int lym_touch_resume(struct device *dev)
+static int lym_touch_resume_hw(struct device *dev)
 {
 	struct lym_touch *ts = dev_get_drvdata(dev);
 
 	lym_reset(ts);
 	enable_irq(ts->client->irq);
 	return 0;
+}
+
+static int lym_touch_suspend(struct device *dev)
+{
+	struct lym_touch *ts = dev_get_drvdata(dev);
+
+	return sprd_touch_display_change(&ts->display, true, true);
+}
+
+static int lym_touch_resume(struct device *dev)
+{
+	struct lym_touch *ts = dev_get_drvdata(dev);
+
+	return sprd_touch_display_change(&ts->display, true, false);
 }
 
 static DEFINE_SIMPLE_DEV_PM_OPS(lym_touch_pm, lym_touch_suspend, lym_touch_resume);

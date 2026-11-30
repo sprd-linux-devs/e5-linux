@@ -53,7 +53,7 @@ def owned_path(root, name):
     return p
 
 
-def review_shadowed_lower(workspace, lower, profile, revision):
+def review_shadowed_lower(workspace, lower, profile, revision, isolate_paths=()):
     """Refresh registration only when every donor edit is fully shadowed.
 
     The private upperdir already stores the baseline/board adaptation or a
@@ -77,8 +77,38 @@ def review_shadowed_lower(workspace, lower, profile, revision):
     if (upper/'.git').read_bytes() != (view/'.git').read_bytes():
         raise ValueError('Private profile indexes differ')
     fingerprint, changed, extra = inventory(lower)
+    names = sorted(set(changed + extra))
+    missing = [name for name in names if not os.path.lexists(owned_path(upper, name))]
+    if isolate_paths:
+        # Explicit, reviewed paths only. Never restore an existing board patch
+        # or accept a new donor input merely by changing its fingerprint.
+        if sorted(set(isolate_paths)) != missing:
+            raise ValueError('Isolation paths must exactly match unshadowed donor edits: '+', '.join(missing))
+        entries = []
+        for name in missing:
+            owned_path(view, name)
+            entry = git(lower, 'ls-tree', revision, '--', name)
+            mode = entry.split(None, 1)[0] if entry else None
+            if mode not in (None, b'100644', b'100755', b'120000'):
+                raise ValueError('Unsupported baseline entry: '+name)
+            entries.append((name, mode, git(lower, 'cat-file', 'blob', revision+':'+name) if entry else None))
+        options=f'lowerdir={lower},upperdir={upper},workdir={parent / "work"},index=off,redirect_dir=off'
+        subprocess.run(['mount','-t','overlay','overlay','-o',options,str(view)],check=True)
+        try:
+            for name, mode, data in entries:
+                path = owned_path(view, name)
+                if path.is_file() or path.is_symlink():
+                    path.unlink()  # A new donor-only file becomes a whiteout.
+                elif path.exists():
+                    raise ValueError('Unexpected source directory: '+name)
+                if mode is not None:
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    if mode == b'120000': path.symlink_to(os.fsdecode(data))
+                    else: path.write_bytes(data); path.chmod(int(mode,8)&0o777)
+        finally:
+            subprocess.run(['umount',str(view)],check=True)
     audit = []
-    for name in sorted(set(changed + extra)):
+    for name in names:
         path = owned_path(upper, name)
         if not os.path.lexists(path):
             raise ValueError('Unshadowed donor change: '+name)
@@ -174,6 +204,8 @@ def main():
     p.add_argument('--jobs', type=int, default=8)
     p.add_argument('--review-shadowed-lower', action='store_true',
                    help='audit shadowed donor edits and refresh only view registration; do not build')
+    p.add_argument('--isolate-new-lower-path', action='append', default=[],
+                   help='with review: isolate an exact reviewed new donor path at the pinned baseline; repeat for every unshadowed path')
     args=p.parse_args()
     if os.geteuid()!=0 or args.jobs<1:
         raise ValueError('Use Linux root for overlayfs and a positive job count')
@@ -182,8 +214,10 @@ def main():
     workspace=args.workspace.resolve()
     lower=Path(local['source'].format(workspace=workspace, repo=TOP))
     if args.review_shadowed_lower:
-        review_shadowed_lower(workspace, lower, args.profile, local['revision'])
+        review_shadowed_lower(workspace, lower, args.profile, local['revision'], args.isolate_new_lower_path)
         return
+    if args.isolate_new_lower_path:
+        raise ValueError('Source isolation requires explicit --review-shadowed-lower')
     out=Path(config['profiles'][args.profile]['kernel'].format(workspace=workspace,repo=TOP))
     objects=workspace/'objects'/args.profile
     if objects.is_symlink() or out.is_symlink():
@@ -222,6 +256,12 @@ def main():
                         prefix+'_OUT':str(out),prefix+'_RELEASE':'1'})
             command=['bash','devices/'+args.profile+'/build-kernel.sh']
         subprocess.run(command,cwd=TOP,env=env,check=True)
+        if args.profile != 'e5':
+            subprocess.run(['python3', str(TOP/'devices/common/test_display_family.py'),
+                            '--kernel', str(source), '--profile', args.profile], check=True)
+        else:
+            subprocess.run(['python3', str(TOP/'devices/common/test_display_clock_context.py'),
+                            '--kernel', str(source), '--clock-file', 'ums9621-clk.c'], check=True)
         subprocess.run(['python3',str(TOP/'devices/test_wifi_scan.py'),str(source)],check=True)
         if args.profile in ('t512n', 'lym10k'):
             subprocess.run(['python3',str(TOP/'devices/common/test_bq_profile_isolation.py'),
@@ -252,6 +292,10 @@ def main():
             subprocess.run(['python3',str(TOP/'devices/e5/test_charger_readback.py'),str(source)],check=True)
             subprocess.run(['python3',str(TOP/'devices/e5/test_otg_readback.py'),str(source)],check=True)
         subprocess.run(['python3',str(TOP/'upstream/check-container-support.py'),str(out)],check=True)
+        if args.profile != 'e5':
+            subprocess.run(['python3',str(TOP/'devices/common/test_display_bundle.py'),
+                            '--bundle',str(out),'--objects',str(objects),
+                            '--profile',args.profile],check=True)
         (out/'repository-commit').write_bytes(git(TOP,'rev-parse','HEAD'))
         (out/'kernel-source-commit').write_text(local['revision']+'\n')
         (out/'local-build.json').write_text(json.dumps({'profile':args.profile,

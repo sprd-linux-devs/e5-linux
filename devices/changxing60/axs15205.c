@@ -358,13 +358,23 @@ static int axs_probe(struct spi_device *spi)
     if (ret)
         return ret;
     ts->panel.notifier_call=axs_panel;
+    /* Subscribe and sample under one state lock, so an event cannot be
+     * replaced by an earlier probe snapshot. Keep the native RAM sequence.
+     */
+    mutex_lock(&ts->state_lock);
     ret=sprd_touch_panel_register(&ts->panel);
-    if (ret)
+    if (ret) {
+        mutex_unlock(&ts->state_lock);
         return ret;
-    ret=devm_add_action_or_reset(dev,axs_cleanup,ts);
-    if (ret)
+    }
+    ts->display_on=sprd_touch_panel_active();
+    ret=axs_start(ts);
+    mutex_unlock(&ts->state_lock);
+    if (ret) {
+        axs_cleanup(ts);
         return ret;
-    return notifier_to_errno(axs_panel(&ts->panel,sprd_touch_panel_active(),NULL));
+    }
+    return devm_add_action_or_reset(dev,axs_cleanup,ts);
 }
 
 static int axs_suspend(struct device *dev)

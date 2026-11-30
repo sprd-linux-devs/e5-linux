@@ -19,6 +19,19 @@ CJK_SRC=/mnt/e5-disk/usr/share/fonts/opentype/noto
 CJK_DST=/usr/share/fonts/e5-noto
 
 start_service() {
+	# A screen-only update restarts this UI, but an already-running S94 watcher
+	# may still execute its replaced ELF. Refresh only that stale service; a
+	# normal UI restart must not disturb an unchanged or stopped watcher.
+	if [ -x /usr/libexec/t551m-screen-power ]; then
+		local monitor_pid
+		for monitor_pid in $(pidof t551m-screen-power); do
+			[ /usr/libexec/t551m-screen-power -ef "/proc/$monitor_pid/exe" ] && continue
+			if /etc/init.d/t551m-screen-power running >/dev/null 2>&1; then
+				/etc/init.d/t551m-screen-power restart || logger -t e5-infoscreen 'Screen power monitor refresh failed'
+			fi
+			break
+		done
+	fi
 	# /etc/modules.d is retained by differential updates. Also load a newly
 	# delivered torch module here; the helper preserves an already-lit LED.
 	if [ -x /usr/libexec/e5-torch-start ]; then
@@ -33,10 +46,8 @@ start_service() {
 	# image update brings a web root without their links
 	/usr/libexec/e5-infoscreen/plugin link
 
-	# the saved backlight level (the page changes it, and turns it off when idle)
-	local level bl
-	config_get level main brightness 120
-	/usr/libexec/t551m-screen-power set "$level"
+	# The new Cage client restores saved brightness after acquiring the output.
+	# Restoring it here can call the old compositor while it is shutting down.
 
 	if [ -d "$CJK_SRC" ] && ! ls "$CJK_DST"/*.tt? >/dev/null 2>&1 &&
 	   ! grep -q " $CJK_DST " /proc/mounts; then

@@ -3,6 +3,7 @@ START=94
 STOP=11
 USE_PROCD=1
 start_service() {
+	mkdir -p /tmp/run/e5-infoscreen && chmod 700 /tmp/run/e5-infoscreen || return 1
 	procd_open_instance
 	procd_set_param command /usr/libexec/t551m-screen-power watch
 	procd_set_param respawn 3600 2 0

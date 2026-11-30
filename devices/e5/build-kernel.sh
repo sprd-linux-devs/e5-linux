@@ -11,6 +11,8 @@ DEST=${E5_FEATURE_OUT:-$TOP/out/e5/kernel}
 command -v pahole >/dev/null
 mkdir -p "$O" "$DEST/modules"
 python3 "$HERE/prepare-kernel.py" "$K"
+python3 "$HERE/test_display_power.py" --kernel "$K"
+python3 "$TOP/devices/common/test_display_handoff.py" --kernel "$K"
 python3 - "$TOP" "$O/features.config" <<'PY'
 from pathlib import Path
 import sys

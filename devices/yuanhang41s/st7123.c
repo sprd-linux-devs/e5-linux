@@ -251,7 +251,14 @@ static int st_open(struct input_dev *input)
 	int ret;
 
 	mutex_lock(&ts->lock);
-	ret = st_reg(ts, 2, &control, 1, true);
+	/* This RAM-only TDDI shares the panel's power/reset lifecycle. Input
+	 * uninhibit follows panel prepare even without system suspend. Like the
+	 * factory sitronix_ts_resume(), restore RAM before waking scan/IRQ; a
+	 * successful SPI read alone does not mean firmware survived panel off.
+	 */
+	ret = st_download(ts);
+	if (!ret)
+		ret = st_reg(ts, 2, &control, 1, true);
 	if (!ret) {
 		control &= ~BIT(1);
 		ret = st_reg(ts, 2, &control, 1, false);
@@ -261,6 +268,8 @@ static int st_open(struct input_dev *input)
 	mutex_unlock(&ts->lock);
 	if (!ret)
 		enable_irq(ts->spi->irq);
+	else
+		dev_err(&ts->spi->dev, "touch wake failed: %d\n", ret);
 	return ret;
 }
 
@@ -369,14 +378,9 @@ static int st_suspend(struct device *dev)
 static int st_resume(struct device *dev)
 {
 	struct st7123 *ts = dev_get_drvdata(dev);
-	int ret;
 
-	mutex_lock(&ts->lock);
-	ret = st_download(ts);
-	mutex_unlock(&ts->lock);
-	if (!ret && ts->resume_running)
-		ret = st_open(ts->input);
-	return ret;
+	/* Disabled/closed input stays off; its next open restores the RAM. */
+	return ts->resume_running ? st_open(ts->input) : 0;
 }
 
 static DEFINE_SIMPLE_DEV_PM_OPS(st_pm, st_suspend, st_resume);
