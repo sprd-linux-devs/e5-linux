@@ -85,8 +85,12 @@ prepare_firmware() {
         cp "/odm/firmware/$name" "$raw/$name"
     done
     if [ "$PROFILE" = yuanhang41s ]; then
-        for name in aw883xx_acf.bin awinic_params.bin sitronix_firmware_huaying.dump; do
+        for name in aw883xx_acf.bin awinic_params.bin; do
             cp "/vendor/firmware/$name" "$raw/"
+        done
+        cat /proc/cmdline > "$raw/android-bootargs"
+        for name in sitronix_firmware_huaying.dump chipone_firmware_tongxingda.bin chipone_firmware_easyquick.bin; do
+            [ ! -s "/vendor/firmware/$name" ] || cp "/vendor/firmware/$name" "$raw/"
         done
         cp /odm/etc/audio_route.xml "$raw/"
         cp /odm/etc/audio_params/sprd/audio_pga.xml "$raw/"

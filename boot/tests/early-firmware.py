@@ -27,6 +27,8 @@ class Discovery(unittest.TestCase):
             for modules in (
                 ['spi-sprd.ko', 'st7123.ko'],
                 ['spi-sprd.ko', 'st7123.ko', 'wcn_bsp.ko'],
+                ['spi-sprd.ko', 'chipone_tddi.ko'],
+                ['spi-sprd.ko', 'st7123.ko', 'chipone_tddi.ko', 'wcn_bsp.ko'],
                 ['tlsc6x.ko', 'wcn_bsp.ko'],
                 ['tlsc6x.ko'],
             ):
@@ -37,7 +39,7 @@ ready=0
 early_device_firmware() { ready=1; echo firmware; }
 insmod() {
     case "$1" in
-        */st7123.ko|*/wcn_bsp.ko) [ "$ready" = 1 ] || return 9 ;;
+        */st7123.ko|*/chipone_tddi.ko|*/wcn_bsp.ko) [ "$ready" = 1 ] || return 9 ;;
     esac
     echo "module ${1##*/}"
 }
@@ -47,7 +49,7 @@ log() { echo "$*"; }
                                             text=True, capture_output=True, check=True)
                     self.assertIn('failed=0', result.stdout)
                     self.assertEqual(result.stdout.count('firmware\n'),
-                                     sum(m in ('st7123.ko', 'wcn_bsp.ko') for m in modules))
+                                     sum(m in ('st7123.ko', 'chipone_tddi.ko', 'wcn_bsp.ko') for m in modules))
                     if 'st7123.ko' in modules:
                         self.assertLess(result.stdout.index('firmware\n'), result.stdout.index('module st7123.ko'))
 
@@ -99,6 +101,16 @@ log() { echo "$*"; }
             harness = r'''
 log() { echo "log $*"; }
 f2fs_last_cp() { :; }
+# Storage discovery is injected by init's storage library, outside FUNCTIONS.
+# The fixture contains one internal eMMC and optional SD/e5root devices.
+e5_storage_disk() { echo mmcblk0; }
+e5_storage_part() {
+    case "$1" in
+        userdata) echo mmcblk0p70 ;;
+        e5root) [ -f "$ROOT/sys/class/block/mmcblk0p71/uevent" ] && echo mmcblk0p71 ;;
+        *) return 1 ;;
+    esac
+}
 mdev() { echo scan; }
 umount() { echo "unmount $*"; }
 mount() {

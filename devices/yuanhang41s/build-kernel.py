@@ -52,6 +52,7 @@ def main(*, profile='yuanhang41s', here=HERE):
                         '--kernel',str(kernel),'--profile',profile],check=True)
     if profile == 'yuanhang41s':
         subprocess.run(['python3',str(HERE/'test_touch_resume.py')],check=True)
+        subprocess.run(['python3',str(HERE/'test_chipone.py')],check=True)
     subprocess.run(['python3',str(TOP/'devices/common/test_display_handoff.py'),
                     '--kernel',str(kernel)],check=True)
     subprocess.run(['python3',str(TOP/'devices/common/test_display_bindings.py'),

@@ -1,0 +1,22 @@
+{
+  "archive": "yuanhang41s-chipone-touch-driver.zip",
+  "archive_sha256": "d42fa267b369a70e20f5886e98d52423916ae75b00b2b525a26490d07f45417b",
+  "source": "User-provided community adaptation of Motorola chipone_tddi_mmi; module declares GPL. Firmware reported extracted from ZTE 7546N vendor_a.",
+  "community_hardware_report": "Tongxingda ICNL9911C, hwid 0x991110, fwid 0x9954, firmware 0x020A; Easyquick blob supplied, not confirmed by us.",
+  "source_files_sha256": {
+    "cts_config.h": "f0d8311516cf26ece705c14a7798da8c8cf553994a95f665c62798525d213342",
+    "cts_core.c": "856aa3539ea71d289ef42b8a4537150cf18d110bd14b870d94822c267f369fae",
+    "cts_core.h": "5a58faa28b2b73b2f8133a71bec9add4015e9c61299a034b508ee83708c87f12",
+    "cts_firmware.c": "793d05bc1af3bfa8fba4564e5cc649de233e09a11fd7ea4b84012cc59fdd3fb5",
+    "cts_firmware.h": "d731030caf7ed982bec1f42f845d20918b9983942fe69b5b784486552ae7f658",
+    "cts_i2c_driver.c": "dc83395235c488c8fb05927541cef541ba9eee2d9dce6510c0db7c62388726d8",
+    "cts_platform.c": "b35ace3063966ff4f308c196aac7e88c8482c3e18162156b4acdfa87b423ae3b",
+    "cts_platform.h": "0d0d1a8ea46836d21f4f9b2b7333995a065c1f286569f67d19e1808bf7a2baab",
+    "cts_sfctrl.h": "9c8f756098ec7cb12ab879914ef86ceb9136b8b6d0b046630485b2d89271d428",
+    "cts_sfctrlv2.c": "224d90013b4d33d8dccf9be8c194657f0ade4e2a7d1ce5d5ea2bf8dbdfe4a4c4",
+    "cts_spi_flash.c": "a0412eb52d11039b2a00aa786b224f4a594a7b2fdc9552f963d1e8962e990de9",
+    "cts_spi_flash.h": "e0459496c662312eef9030609535d4c0d9a413e143c359c4795459e0e03632a1",
+    "firmware/chipone_firmware_easyquick.bin": "b6c29e33515db12d601faed88695f64a0e988513b49525f43e6d59e8e2246e5f",
+    "firmware/chipone_firmware_tongxingda.bin": "e71b6218231c4fc84e132aaac144fabb5cdc6f4b9f1b18c21d7d39b5909f225d"
+  }
+}

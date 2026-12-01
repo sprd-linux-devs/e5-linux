@@ -16,6 +16,7 @@ ump96xx_fuel_gauge.ko
 bq2560x-charger.ko
 spi-sprd.ko
 st7123.ko
+chipone_tddi.ko
 snd-soc-aw883xx.ko
 sprd_power_manager.ko
 unisoc-mailbox.ko

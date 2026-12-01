@@ -2,6 +2,7 @@
 """Convert this Android's snapshots using Python inside the staged clean root."""
 from pathlib import Path
 import runpy
+import re
 import sys
 
 
@@ -37,7 +38,8 @@ def convert(raw, out, tools, default_ssid, profile=''):
     board=profile=='yuanhang41s'
     for p in raw.iterdir():
         if p.name in ('wcnmodem.bin', 'gnssmodem.bin', 'l_agdsp_a.img', 'aw87xxx_acf.bin', 'tsx_data', 'codec.xml') or (board and p.name in (
-                'aw883xx_acf.bin','awinic_params.bin','sitronix_firmware_huaying.dump','audio_route.xml','audio_pga.xml')) or (
+                'aw883xx_acf.bin','awinic_params.bin','sitronix_firmware_huaying.dump',
+                'chipone_firmware_tongxingda.bin','chipone_firmware_easyquick.bin','audio_route.xml','audio_pga.xml')) or (
                 p.name.startswith('wifi_board_config') and p.suffix == '.ini'):
             shutil.copyfile(p, fw / p.name)
     if profile == 'changxing60':
@@ -70,14 +72,20 @@ def convert(raw, out, tools, default_ssid, profile=''):
             raise ValueError('unexpected audio profile tag: ' + tag)
         (fw / name).write_bytes(blob)
     if board:
-        for name in ('aw883xx_acf.bin','sitronix_firmware_huaying.dump'):
+        bootargs = (raw/'android-bootargs').read_text() if (raw/'android-bootargs').exists() else ''
+        chipone = bool(re.search(r'(?:^|\s)lcd_name=\S*chipone\S*', bootargs))
+        required = ['aw883xx_acf.bin']
+        if not chipone:
+            required.append('sitronix_firmware_huaying.dump')
+        for name in required:
             if not (fw/name).stat().st_size:raise ValueError('missing 41S firmware: '+name)
         ucm,gain=runpy.run_path(str(tools/'yuanhang41s-audio-routes.py'))['generate'](
             raw/'audio_route.xml',raw/'audio_pga.xml',tools/'yuanhang41s-HiFi.base.conf')
         (fw/'yuanhang41s-HiFi.conf').write_text(ucm,encoding='utf-8',newline='\n')
         (fw/'yuanhang41s-media-max').write_text(str(gain)+'\n',encoding='utf-8',newline='\n')
-        (fw/'sitronix').mkdir()
-        (fw/'sitronix/st7123.bin').symlink_to('../sitronix_firmware_huaying.dump')
+        if (fw/'sitronix_firmware_huaying.dump').is_file():
+            (fw/'sitronix').mkdir()
+            (fw/'sitronix/st7123.bin').symlink_to('../sitronix_firmware_huaying.dump')
     for name in ('wcnmodem.bin', 'l_agdsp_a.img', 'audio_structure', 'dsp_vbc', 'cvs',
                  'sprd/marlin3lite_pskey.bin', 'sprd/marlin3lite_rf.bin'):
         if not (fw / name).stat().st_size:

@@ -9,6 +9,7 @@
 #include <linux/gpio/consumer.h>
 #include <linux/input.h>
 #include <linux/input/mt.h>
+#include <linux/input/yuanhang41s-panel.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
@@ -303,6 +304,14 @@ static int st_probe(struct spi_device *spi)
 	u8 resolution[4];
 	u16 width, height;
 	int ret;
+	const char *args = NULL;
+	enum yh41s_panel panel;
+
+	of_property_read_string(of_chosen, "bootargs", &args);
+	panel = yh41s_touch_panel(args);
+	if (panel == YH41S_TONGXINGDA || panel == YH41S_EASYQUICK ||
+	    panel == YH41S_OTHER_CHIPONE)
+		return -ENODEV;
 
 	ts = devm_kzalloc(dev, sizeof(*ts), GFP_KERNEL);
 	if (!ts)

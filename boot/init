@@ -385,7 +385,7 @@ if [ -f /etc/module-order ]; then
         # It precedes WCN (and some profiles load WCN only after switch_root),
         # so waiting for wcn_bsp leaves touch permanently unbound with ENOENT.
         case "$module" in
-            st7123.ko|axs15205.ko|wcn_bsp.ko) early_device_firmware ;;
+            st7123.ko|chipone_tddi.ko|axs15205.ko|wcn_bsp.ko) early_device_firmware ;;
         esac
         if insmod "/linux-modules/$module" 2>/run/insmod.err; then
             loaded=$((loaded + 1))

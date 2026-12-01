@@ -48,6 +48,8 @@ files = {
     'lib/firmware/codec.xml': b'<codec>own analog call gains</codec>',
     'lib/firmware/awinic_params.bin': b'own amp params',
     'lib/firmware/sitronix_firmware_huaying.dump': b'own touch firmware',
+    'lib/firmware/chipone_firmware_tongxingda.bin': b'own Tongxingda touch firmware',
+    'lib/firmware/chipone_firmware_easyquick.bin': b'own Easyquick touch firmware',
     'lib/firmware/yuanhang41s-HiFi.conf': b'own audio routing',
     'lib/firmware/yuanhang41s-media-max': b'25\n',
     'lib/firmware/android-firmware-slot': b'b\n',

@@ -159,6 +159,8 @@ exit 0
          'etc/uci-defaults/98-yuanhang41s-leds', 0o755)
     runpy.run_path(str(TOP / 'devices/t551m/ui.py'))['stage'](root, profile='yuanhang41s')
     stage_screen(root)
+    copy(root, TOP / 'devices/yuanhang41s/chipone.modules',
+         'etc/modules.d/62-chipone-tddi', 0o644)
     stage_audio(root)
     shared['stage_nv'](root)
     # Firmware slot is supplied by this unit's collector, not inferred from

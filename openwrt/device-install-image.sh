@@ -148,6 +148,7 @@ device_files_tar() {
                    lib/firmware/aw87xxx_acf.bin lib/firmware/sprd \
                    lib/firmware/aw883xx_acf.bin lib/firmware/awinic_params.bin \
                    lib/firmware/sitronix_firmware_huaying.dump lib/firmware/sitronix \
+                   lib/firmware/chipone_firmware_tongxingda.bin lib/firmware/chipone_firmware_easyquick.bin \
                    lib/firmware/changxing60-audio_config.xml lib/firmware/changxing60-audio_route.xml \
                    lib/firmware/changxing60-audio_pga.xml lib/firmware/axs15205 \
                    lib/firmware/yuanhang41s-HiFi.conf lib/firmware/yuanhang41s-media-max \

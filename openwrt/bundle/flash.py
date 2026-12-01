@@ -595,6 +595,7 @@ def pull_device_files(work, out=None):
     st = f'{TMP}/e5pull'
     su(f'rm -rf {st}; mkdir -p {st}')
     board = (package_profile() or {}).get('profile') == 'yuanhang41s'
+    chipone = board and bool(re.search(r'(?:^|\s)lcd_name=\S*chipone\S*', su('cat /proc/cmdline')))
     changxing = (package_profile() or {}).get('profile') == 'changxing60'
     y60 = (package_profile() or {}).get('profile') == 'y60'
     pskey = 'bt_configure_pskey.ini' if board else 'bt_configure_pskey.xpe.ini'
@@ -608,6 +609,8 @@ def pull_device_files(work, out=None):
               '/odm/etc/audio_params/sprd/dsp_vbc.xml', '/odm/etc/audio_params/sprd/cvs.xml']
     if board:
         wanted += ['/vendor/firmware/sitronix_firmware_huaying.dump',
+                   '/vendor/firmware/chipone_firmware_tongxingda.bin',
+                   '/vendor/firmware/chipone_firmware_easyquick.bin',
                    '/vendor/firmware/awinic_params.bin', '/odm/etc/audio_route.xml',
                    '/odm/etc/audio_params/sprd/audio_pga.xml']
     if changxing:
@@ -631,7 +634,9 @@ def pull_device_files(work, out=None):
     need = ['wcnmodem.bin', pskey, rf, 'btmac.txt',
             'l_agdsp_a.img', 'audio_structure.xml', 'dsp_vbc.xml', 'cvs.xml']
     if board:
-        need += [amplifier,'sitronix_firmware_huaying.dump','audio_route.xml','audio_pga.xml']
+        need += [amplifier,'audio_route.xml','audio_pga.xml']
+        if not chipone:
+            need.append('sitronix_firmware_huaying.dump')
     if changxing:
         need += ['audio_config.xml','audio_route.xml','audio_pga.xml','axs_firmware_easyquick.bin',amplifier,'codec.xml']
     if y60:
@@ -649,7 +654,8 @@ def pull_device_files(work, out=None):
     os.makedirs(os.path.join(fw, 'sprd'))
     for n in os.listdir(raw):
         if n in ('wcnmodem.bin', 'gnssmodem.bin', amplifier, 'tsx_data', 'l_agdsp_a.img', 'codec.xml') or \
-                (board and n in ('sitronix_firmware_huaying.dump','awinic_params.bin','audio_route.xml','audio_pga.xml')) or \
+                (board and n in ('sitronix_firmware_huaying.dump','chipone_firmware_tongxingda.bin',
+                                'chipone_firmware_easyquick.bin','awinic_params.bin','audio_route.xml','audio_pga.xml')) or \
                 (n.startswith('wifi_board_config') and n.endswith('.ini')):
             shutil.copy(os.path.join(raw, n), fw)
     if changxing:
@@ -689,7 +695,7 @@ def pull_device_files(work, out=None):
     fwtar = os.path.join(work, 'firmware.tar')
     with tarfile.open(fwtar, 'w', format=tarfile.GNU_FORMAT) as t:
         t.add(os.path.join(work, 'lib'), 'lib', filter=root)
-        if board:
+        if board and os.path.isfile(os.path.join(raw, 'sitronix_firmware_huaying.dump')):
             item = tarfile.TarInfo('lib/firmware/sitronix/st7123.bin')
             item.type = tarfile.SYMTYPE; item.linkname = '../sitronix_firmware_huaying.dump'; item.mode = 0o777
             t.addfile(item)

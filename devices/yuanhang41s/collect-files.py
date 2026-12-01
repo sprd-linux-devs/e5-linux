@@ -38,10 +38,19 @@ def main():
         '/odm/firmware/bt_configure_pskey.ini', '/odm/firmware/bt_configure_rf.ini',
         '/mnt/vendor/btmac.txt', '/vendor/firmware/aw883xx_acf.bin',
         '/vendor/firmware/awinic_params.bin',
-        '/vendor/firmware/sitronix_firmware_huaying.dump',
         '/odm/etc/audio_route.xml', '/odm/etc/audio_route_ab.xml',
         '/odm/etc/audio_pcm.xml', '/odm/etc/audio_config.xml',
     ]
+    bootargs = read('cat /proc/cmdline').decode()
+    import re
+    chipone = bool(re.search(r'(?:^|\s)lcd_name=\S*chipone\S*', bootargs))
+    for name in ('sitronix_firmware_huaying.dump', 'chipone_firmware_tongxingda.bin',
+                 'chipone_firmware_easyquick.bin'):
+        path = '/vendor/firmware/' + name
+        if read('[ ! -s '+path+' ] || printf present') == b'present':
+            sources.append(path)
+        elif name == 'sitronix_firmware_huaying.dump' and not chipone:
+            raise ValueError('Missing this unit\'s Sitronix touch firmware')
     sources += ['/odm/firmware/' + name for name in
                 read('ls /odm/firmware').decode().split()
                 if name.startswith('wifi_board_config') and name.endswith('.ini')]
@@ -83,6 +92,8 @@ def main():
         stream.add(args.out / 'lib', arcname='lib')
         for name, target in (
                 ('lib/firmware/sitronix/st7123.bin', '../sitronix_firmware_huaying.dump'),):
+            if not (fw/'sitronix_firmware_huaying.dump').is_file():
+                continue
             item = tarfile.TarInfo(name)
             item.type = tarfile.SYMTYPE
             item.linkname = target
