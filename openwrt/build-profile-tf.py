@@ -270,7 +270,8 @@ def main():
         feature.write_text(json.dumps(data, indent=2) + '\n')
     audit(root, a.profile, release)
     image = a.work / 'openwrt.ext4'
-    run('mke2fs', '-q', '-t', 'ext4', '-L', 'e5-openwrt', '-m', '1', '-d', root, image, '2048M')
+    # resize2fs preserves this inode density when growing onto the full TF.
+    run('mke2fs', '-q', '-t', 'ext4', '-i', '8192', '-L', 'e5-openwrt', '-m', '1', '-d', root, image, '2048M')
     run('e2fsck', '-fn', image)
     with (files / 'openwrt.ext4.gz').open('wb') as out:
         run('gzip', '-1', '-c', image, stdout=out)

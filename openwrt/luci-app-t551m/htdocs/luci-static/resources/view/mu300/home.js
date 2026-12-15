@@ -4,6 +4,7 @@
 'require mu300.common as M';
 'require mu300.boot-controls as Boot';
 'require mu300.sim-radio as SimRadio';
+'require mu300.sim-pin as SimPin';
 
 /* MU300 状态看板 -- LuCI 落地页（menu.d 挂在 admin/home）。
  *
@@ -88,6 +89,7 @@ return view.extend({
 			intervalMs = pollSeconds(uci.get('unisoc_modem', 'main', 'home_refresh_interval')) * 1000;
 		});
 		function active() { return !self._pollStopped && document.documentElement.contains(root); }
+		this._pinNotice=SimPin.notice({active:active,selected:M.simSlot,navigate:function(){window.location.href=L.url('admin/modem/sim');}});
 		function schedule(fn, started, ms, key) {
 			if (active()) self[key] = setTimeout(fn, Math.max(50, ms - (performance.now() - started)));
 		}
@@ -124,6 +126,7 @@ return view.extend({
 	},
 
 	unload: function() {
+		if(this._pinNotice)this._pinNotice.dispose();
 		this._pollStopped = true;
 		clearTimeout(this._refreshTimer);
 		clearTimeout(this._rateTimer);
@@ -489,6 +492,7 @@ return view.extend({
 		}
 		var viewedSlot = Number(c && c.card != null ? c.card : M.simSlot());
 		var sim = i.modem && i.modem.sims && i.modem.sims[viewedSlot];
+		if(this._pinNotice){var pinSlot=String(M.simSlot()),pinSim=i.modem&&i.modem.sims&&i.modem.sims[Number(pinSlot)];this._pinNotice.observe(pinSlot,pinSim&&Number(pinSim.slot)===Number(pinSlot)?pinSim.state:'unknown');}
 		var absent = !!(sim && sim.state === 'absent' && Number(sim.slot) === viewedSlot);
 		// SIM removal clears subscription/network data, while equipment identity
 		// and the real RF readback remain meaningful without a card.

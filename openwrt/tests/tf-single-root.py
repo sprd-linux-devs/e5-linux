@@ -14,6 +14,10 @@ SOURCE = (TOP / 'openwrt/bundle/android-tf.sh').read_text()
 
 
 class TF(unittest.TestCase):
+    def test_image_builders_use_8k_inode_density(self):
+        self.assertIn("'ext4', '-i', '8192'", (TOP/'openwrt/build-profile-tf.py').read_text())
+        self.assertIn('mke2fs -q -t ext4 -i 8192', (TOP/'openwrt/build-rootfs.sh').read_text())
+
     def run_helper(self, root, args, source=SOURCE):
         source = source.replace('/sys/class/block', str(root/'sys')).replace('/dev/block', str(root/'dev'))
         # Regular fixture files stand in for block nodes; no real devices are opened.
@@ -56,7 +60,9 @@ class TF(unittest.TestCase):
     def test_growth_reaches_64_gib_and_preserves_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder); disk=root/'tf.ext4'
-            subprocess.run(['mke2fs','-q','-t','ext4','-b','4096',str(disk),'64M'],check=True,stderr=subprocess.DEVNULL)
+            # A full 128 MiB block group, as in the production 2 GiB image:
+            # a partial 64 MiB seed has a different per-group inode geometry.
+            subprocess.run(['mke2fs','-q','-t','ext4','-b','4096','-i','8192',str(disk),'128M'],check=True,stderr=subprocess.DEVNULL)
             (root/'proof').write_text('preserved TF firmware')
             subprocess.run(['debugfs','-w','-R',f'write {root}/proof /proof',str(disk)],check=True,capture_output=True)
             with disk.open('r+b') as stream: stream.truncate(64<<30)
@@ -77,6 +83,10 @@ class TF(unittest.TestCase):
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             with disk.open('rb') as stream: stream.seek(1028); blocks=int.from_bytes(stream.read(4),'little')
             self.assertEqual(blocks*4096,64<<30)
+            with disk.open('rb') as stream:
+                stream.seek(1024)
+                inodes=int.from_bytes(stream.read(4),'little')
+            self.assertGreaterEqual(inodes,(64<<30)//8192)
             data=subprocess.check_output(['debugfs','-R','cat /proof',str(disk)],stderr=subprocess.DEVNULL)
             self.assertEqual(data,b'preserved TF firmware')
 

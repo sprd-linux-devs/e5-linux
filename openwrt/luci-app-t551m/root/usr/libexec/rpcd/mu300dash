@@ -28,6 +28,10 @@
 export PATH="$PATH:/opt/mu300/bin:/opt/mu300/busybox-bin:/usr/libexec/unisoc-modem:/usr/sbin:/sbin"
 
 DASH=${MU300_DASH_BIN:-/usr/libexec/unisoc-modem}
+# Dedicated credential path: bypass generic AT history and method logging.
+if [ "${1:-}" = call ]; then
+    case "${2:-}" in sim_pin_get|sim_pin_unlock|sim_pin_set|sim_pin_change) exec /usr/bin/ucode "$DASH/sim-pin" "$2" ;; esac
+fi
 # SMS uses the system's shared two-SIM pool through t551m-sms below.
 AT=${MU300_AT:-/usr/libexec/unisoc-modem/at}
 DIR=${MU300_DASH_DIR:-/tmp/unisoc-modem}
@@ -235,6 +239,10 @@ do_list() {
     cat <<EOF
 {
 	"sysinfo": { },
+	"sim_pin_get": { "slot": "String" },
+	"sim_pin_set": { "slot": "String", "enabled": false, "pin": "String" },
+	"sim_pin_change": { "slot": "String", "pin": "String", "new_pin": "String" },
+	"sim_pin_unlock": { "slot": "String", "kind": "String", "pin": "String", "new_pin": "String" },
 	"sim_get": { },
 	"sim_set": { "slot": "String", "current": "String", "confirm": false },
 	"sim_radio_set": { "slot": "String", "enabled": false, "confirm": false },
