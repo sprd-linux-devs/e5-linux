@@ -1561,6 +1561,13 @@ global.handle_request = function(env) {
 		}
 		if (!post && path == '/settings')
 			return reply_json(200, { categories: map(settings(), (c) => ({ id: c.id, label: c.label, view: c.view, plugin: c.plugin, parent: c.parent })) });
+        if (post && path == '/sim-pin') {
+            let r=screen_pin(read_body(env),function(method,args) {
+                if (!bus) bus=connect();
+                return bus ? bus.call('mu300dash',method,args) : null;
+            });
+            return reply_json(r.ok?200:400,r);
+        }
 		if (path == '/apn') {
 			let r;
 			if (post) {

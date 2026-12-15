@@ -120,6 +120,7 @@ def sources():
 			}
 			T551M.status(st);
 			stAPNSync(st);
+			stPINNoticeSync(st);
 			applyTouch();''')
     app = replace(app, "\tpage = (n + pages.length) % pages.length;", "\tpage = (n + pages.length) % pages.length;\n\tT551M.page(page);")
     app = replace(app, '\t\tif (!st.screen.donate_seen) donateOnce();', '\t\tif (!st.screen.donate_seen) post(\'donate-seen\');')
@@ -216,6 +217,9 @@ function status() {''')
     index = replace(index, '<script src="app.js"></script>', '<script src="transport.js"></script>\n<script src="power-menu.js"></script>\n<script src="mobile.js"></script>\n<script src="calls.js"></script>\n<script src="app.js"></script>')
     index = replace(index, '<section class="page" data-title="adv_info">', '<section class="page" data-title="adv_info"><div id="ad-freshness" hidden></div>')
     app += '\n' + (HERE / 'apn.js').read_text(encoding='utf-8')
+    app += '\n' + (HERE / 'sim-pin.js').read_text(encoding='utf-8')
+    api = replace(api, 'function ubus_call(obj, method, args) {',
+                  (HERE / 'sim-pin.uc').read_text(encoding='utf-8') + '\nfunction ubus_call(obj, method, args) {')
     return {'www/app.js': app, 'api.uc': api, 'settings.uc': settings, 'www/index.html': index,
             'xkb/rules/e5': (HERE / 'xkb/rules/e5').read_text(encoding='utf-8'),
             'xkb/symbols/e5': (HERE / 'xkb/symbols/e5').read_text(encoding='utf-8'),

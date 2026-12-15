@@ -80,6 +80,7 @@ const network = {
              value:c.get('e5-sim','main','card') ?? `${ctx.sim_card()}`,
              options:[{value:'0',label:'SIM 1'},{value:'1',label:'SIM 2'}],
              note:L('切换后重新连接网络','Reconnects after switching')},
+            {id:'sim_pin',type:'category',category:'sim_pin',label:L('SIM PIN 管理','SIM PIN management')},
             {id:'apn',type:'category',category:'apn',label:L('接入点 APN','Access points (APN)'),
              note:L('与网页共用，按当前上网卡保存','Shared with the web; saved for the current data SIM')},
             ...map([0,1], n=>({id:'sim_radio'+n,type:radio_policy.ok?'toggle':'info',confirm:true,slot:`${n}`,
@@ -610,7 +611,7 @@ const about = {
 
 // (the devices category is its own view: /api/devices)
 // (the AT page is its own view as well: /api/at, /api/at/presets)
-return [ network, {id:'apn',parent:'network',label:L('接入点 APN','Access points (APN)'),view:'apn'},
+return [ network, {id:'sim_pin',parent:'network',label:L('SIM PIN 管理','SIM PIN management'),view:'pin'}, {id:'apn',parent:'network',label:L('接入点 APN','Access points (APN)'),view:'apn'},
          { id: 'at', label: L('AT 指令', 'AT commands'), view: 'at' },
          { id: 'devices', label: L('设备管理', 'Devices'), view: 'devices' },
          { id: 'appmgr', label: L('应用管理', 'Apps'), view: 'apps' },

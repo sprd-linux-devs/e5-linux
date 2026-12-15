@@ -687,6 +687,8 @@ function toast(msg) {
 /* ---------- screen power ---------- */
 
 function setBlank(on) {
+    if(on)stPINClear();
+    if(on)document.getElementById('screen-pin-notice')?.remove();
 	if (on == blank) return;
 	if (!on && locked) return;          // locked: nothing lights the screen
 	blank = on;
@@ -797,8 +799,10 @@ function schedulePageRefresh() {
 
 let pageTransitionTimer;
 function showPage(n) {
+    if(n!==P.settings)stPINClear();
 	const previous = page;
 	page = (n + pages.length) % pages.length;
+    stPINNoticeSync(last);
 	clearTimeout(pageTransitionTimer);
 	pages.forEach((node, index) => {
 		node.classList.remove('is-outgoing', 'is-entering');
@@ -843,6 +847,8 @@ function showPage(n) {
 }
 
 function focusables() {
+    const pinNotice=document.getElementById('screen-pin-notice');
+    if(pinNotice)return Array.from(pinNotice.querySelectorAll('button'));
 	if (!$('notification-card').hidden) return Array.from($('notification-card').querySelectorAll('button'));
 	const list = Array.from(pages[page].querySelectorAll('button'));
 	if (page == P.overview && $('update-card'))
@@ -1442,6 +1448,7 @@ function stRow(key, label, value, opts = {}) {
 
 function stRender() {
 	const v = stTop();
+    if(v?.view!=='pin')stPINClear();
 	if (!v) return;
 	pageLoadPending(P.settings, v.view == 'cat' && !!v.networkPending);
 	const path = st.map((x) => x.view == 'menu' ? t('settings') : x.view == 'store' ? t('app_store') : x.view == 'atres' ? x.cmd : x.view == 'app' ? (lbl(x.app.name) || x.app.id) : x.cat ? lbl(x.cat.label) : x.item ? lbl(x.item.label) : x.dev ? (x.dev.name ?? x.dev.ip ?? x.dev.mac) : x.view == 'btdev' ? (x.name ?? x.mac) : '').join(' › ');
@@ -1461,6 +1468,8 @@ function stRender() {
 			html = `<div class="stnote" role="status">${esc(v.networkPending ?
 				(lang == 'zh' ? '正在读取网络模式和频段…' : 'Reading network modes and bands…') :
 				(lang == 'zh' ? '读取超时，请点“刷新锁定状态”重试' : 'Read timed out. Select “Refresh lock state” to retry.'))}</div>` + html;
+	} else if (v.view == 'pin') {
+        html=stPINRender(v);
 	} else if (v.view == 'apn' || v.view == 'apnedit') {
 		html = stAPNRender(v);
 	} else if (v.view == 'edit') {
@@ -1642,6 +1651,7 @@ function stScreenApplied(id, value) {
 async function stClick(key, el) {
 	const v = stTop();
 	if (v?.saving || v?.parent?.saving) return;
+    if (v?.view == 'pin') return stPINClick(v,key);
 	if (v?.view == 'apn' || v?.view == 'apnedit') return stAPNClick(v,key,el);
 	const [k, arg] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
 	if (k == 'atslot') {v.slot=String(1-+(v.slot ?? last?.modem?.sim_card ?? 0));stRender();return;}
@@ -1713,9 +1723,10 @@ async function stClick(key, el) {
 		if (it.type == 'category') {
 			const c = stCats.find(x => x.id == it.category);
 			if (!c) return;
-			const nv = {view:c.view == 'apn' ? 'apn':'cat',cat:c,items:null};
+			const nv = {view:['apn','pin'].includes(c.view)?c.view:'cat',cat:c,items:null};
 			st.push(nv); stRender();
-			if (nv.view == 'apn') await stAPNLoad(nv);
+            if (nv.view == 'pin') await stPINLoad(nv);
+			else if (nv.view == 'apn') await stAPNLoad(nv);
 			else await stLoadCat(nv);
 			return;
 		}

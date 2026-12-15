@@ -414,3 +414,19 @@ body.compact { --stack-gap:8px; }
 .apn-clear { display:flex; gap:8px; align-items:center; font-size:12px; margin:8px 0 14px; }
 .apn-clear input { margin:0; accent-color:var(--accent); }
 .apn-error { color:var(--poor); }
+
+/* SIM security touch keypad. */
+.pin-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.pin-actions .btn{flex:1;min-height:44px;margin:0}
+.pin-status{padding:14px;display:grid;gap:12px}
+.pin-status div{display:flex;justify-content:space-between;gap:12px}
+.pin-editor{padding:12px}
+.pin-editor .strow{min-height:46px}
+.pin-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.pin-pad .btn{min-height:44px;margin:0;font-size:18px}
+.sim-pin-secret{letter-spacing:2px;min-width:80px;text-align:right}
+#screen-pin-notice{position:fixed;inset:0;z-index:60;background:#0009;display:flex;align-items:center;justify-content:center;padding:18px}
+#screen-pin-notice .card{width:100%;max-height:90vh;overflow:auto;padding:18px}
+#screen-pin-notice h3{margin:0 0 14px;font-size:18px}
+#screen-pin-notice p{line-height:1.6;overflow-wrap:anywhere}
+#screen-pin-notice .pin-actions{margin-bottom:0}
