@@ -1564,7 +1564,7 @@ function stRender() {
 	if (v.view == 'apnedit') stAPNBind(v);
 	if (focused) {
 		const el = document.querySelector(`[data-st="${CSS.escape(focused)}"]`);
-		if (el) el.focus();
+		if (el) el.focus(v.view=='pin'?{preventScroll:true}:undefined);
 	}
 }
 

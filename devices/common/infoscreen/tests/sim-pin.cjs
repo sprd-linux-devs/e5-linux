@@ -10,7 +10,7 @@ const run=s=>vm.runInContext(s,ctx),click=k=>run(`stPINClick(stTop(),${JSON.stri
 const ready={ok:1,state:'READY',enabled:true,retries:{pin:{remaining:3,total:3},puk:{remaining:10,total:10}}};
 async function digits(s){for(const n of s)await click('digit:'+n)}
 (async()=>{
- current={};responses.push(ready);await run('stPINLoad(stTop())');assert.equal(current.slot,'1');assert.equal(requests.length,1);assert.match(html,/3 \/ 3/);
+ current={};responses.push(ready);await run('stPINLoad(stTop())');assert.equal(current.slot,'1');assert.equal(requests.length,1);assert.match(html.replace(/<[^>]*>/g,''),/3 \/ 3/);
  await click('edit:change');await digits('1234');await click('field:new_pin');await digits('5678');await click('field:repeat');await digits('5679');await click('submit');assert.equal(requests.length,1);assert.match(current.error,/一致/);
  await click('digit:back');await digits('8');await click('submit');assert.equal(requests.length,1);responses.push({ok:1});await click('submit');assert.equal(requests[1][1].action,'change');assert.equal(requests[1][1].new_pin,'5678');assert.equal(current.edit,null);assert.equal(current.pin,null);assert.match(current.notice,/已提交/);
  responses.push({...ready,state:'SIM PUK',retries:{pin:{remaining:0},puk:{remaining:10,total:10}}});await click('refresh');await click('edit:unlock');await digits('12345678');await click('field:new_pin');await digits('1234');await click('field:repeat');await digits('1234');await click('submit');responses.push(new Error('lost'));await click('submit');assert.equal(requests.at(-1)[1].kind,'SIM PUK');assert.equal(current.pin,null);assert.match(current.error,/不要重复/);const count=requests.length;await click('submit');assert.equal(requests.length,count);

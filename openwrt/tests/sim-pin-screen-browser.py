@@ -100,6 +100,11 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator('[data-st="pin:edit:unlock"]').click()
             for n in '1234':page.locator('[data-st="pin:digit:'+n+'"]').click()
             assert page.locator('.sim-pin-secret').inner_text()=='●●●●'
+            submit=page.locator('[data-st="pin:submit"]').bounding_box()
+            nav=page.locator('#mobile-nav').bounding_box()
+            assert submit['y']+submit['height']<=nav['y'],(submit,nav)
+            assert page.locator('.pin-entry-heading').bounding_box()['y']>=72
+
             if __import__('os').environ.get('SCREEN_PIN_CAPTURE'):
                 page.screenshot(path=str(repo/'work/screen-pin/input.png'))
             page.locator('[data-st="pin:submit"]').click()
