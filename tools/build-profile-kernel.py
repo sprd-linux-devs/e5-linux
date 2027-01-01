@@ -272,7 +272,11 @@ def main():
         if args.profile == 'm8':
             subprocess.run(['python3', str(TOP/'devices/m8/test_display_esd.py'), str(source)],
                            check=True)
+        if args.profile in ('m8', 'changxing60'):
             subprocess.run(['python3', str(TOP/'devices/common/test_dwc3_host_sink.py')],
+                           env=dict(os.environ, E5_TEST_KERNEL=str(source)), check=True)
+        if args.profile == 'changxing60':
+            subprocess.run(['python3', str(TOP/'devices/changxing60/test_powered_otg.py')],
                            env=dict(os.environ, E5_TEST_KERNEL=str(source)), check=True)
         if args.profile in ('e5', 't551m', 't512n', 'lym10k'):
             for test in ('test_usb_host_preparation.py', 'test_usb_udc_api.py',
