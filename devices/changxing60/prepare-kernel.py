@@ -33,6 +33,7 @@ def apply(kernel):
     # without importing the 41S TCPM or its charger register table.
     for path in ('common/dwc3-host-policy.py', 'common/dwc3-host-sink.py'):
         runpy.run_path(str(HERE.parent/path))['apply'](kernel)
+    runpy.run_path(str(HERE/'powered-otg.py'))['apply'](kernel)
     full['apply'](kernel)
 
 

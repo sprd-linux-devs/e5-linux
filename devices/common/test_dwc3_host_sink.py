@@ -169,6 +169,7 @@ enum {USB_ROLE_NONE, USB_ROLE_DEVICE, USB_ROLE_HOST};
 #define dev_err(...) ((void)0)
 #define dev_info(...) ((void)0)
 #define system_wq NULL
+#define cx60_dock_update(r, dwc) ((void)0)
 #define container_of(ptr,type,member) ((type *)((char *)(ptr)-offsetof(type,member)))
 #define to_delayed_work(ptr) container_of(ptr,struct delayed_work,work)
 struct work_struct {int unused;};
@@ -326,7 +327,12 @@ static void sc27xx_external_vbus_queue(struct sc27xx_typec *sc){(void)sc;}
 '''
         reset=module['MAIN'].split('int main(void)')[0]
         source=header.read_text()
-        bodies=''.join(function(source,n) for n in ('sc27xx_policy_accepts','sc27xx_policy_hw','sc27xx_policy_set',
+        setters = ['sc27xx_policy_set']
+        if 'sc27xx_policy_set_locked(' in source:
+            setters.insert(0, 'sc27xx_policy_set_locked')
+            prelude = ('struct cx60_dock { int active; };\n#define lockdep_assert_held(p) assert(*(p))\n'
+                       + prelude.replace('int base,mode,', 'struct cx60_dock dock; int base,mode,'))
+        bodies=''.join(function(source,n) for n in ('sc27xx_policy_accepts','sc27xx_policy_hw',*setters,
                           'usb_role_policy_show','usb_role_policy_store','usb_host_sink_supported_show'))
         main=r'''
 int main(void){
